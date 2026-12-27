@@ -40,24 +40,47 @@ export function hedefHesapla(p, carpan) {
   const taban = TABAN[p.cinsiyet];
   const tabanda = istenen < taban;
   const kcal = onluk(Math.max(istenen, taban));
-  const haftalik = Math.max(0, ((harcama - kcal) * 7) / KG_KCAL);
-  const olcuKilo = Math.min(p.kilo, 25 * (p.boy / 100) ** 2);
-  return {
-    kcal,
-    harcama: onluk(harcama),
-    protein: Math.round((olcuKilo * 1.4) / 5) * 5,
-    su: p.cinsiyet === 'erkek' ? 2000 : 1600,
-    tabanda,
-    hafta: verilecek > 0 && haftalik > 0.05 ? Math.ceil(verilecek / haftalik) : null,
-  };
+  return { kcal, harcama: onluk(harcama), protein: proteinHedefi(p), su: suHedefi(p), tabanda, hafta: verilecek > 0 ? kacHafta(p, kcal, carpan) : null };
 }
 
-// Eski çarpanla hesaplanmış ve elle değiştirilmemiş hedefi yeni hesapla değiştirir; yoksa null döner
+/* Protein: kilo verirken kası korumak için kilo başına 1,4 g, spor yapıyorsa 1,6 g (ISSN 2017 aralığı 1,4-2,0).
+   Fazla kiloda gereksiz büyümesin diye boya göre VKİ 25'e denk gelen kilo esas alınır. */
+export function proteinHedefi({ kilo, boy, hareket }) {
+  return Math.round((Math.min(kilo, 25 * (boy / 100) ** 2) * (hareket === 'az' ? 1.4 : 1.6)) / 5) * 5;
+}
+/* İçecekle alınacak su: kilo başına 30 ml. Alt sınır EFSA 2010 (toplamın içecek payı: erkek 2,0, kadın 1,6 litre),
+   üst sınır ABD Ulusal Akademileri 2004 (içecekten erkek 3,0, kadın 2,2 litre). */
+export function suHedefi({ kilo, cinsiyet }) {
+  const [alt, ust] = cinsiyet === 'erkek' ? [2000, 3000] : [1600, 2200];
+  return Math.round(Math.min(ust, Math.max(alt, kilo * 30)) / 100) * 100;
+}
+// Egzersizde saatte 0,4-0,8 litre önerilir (ACSM 2007); saat başına yarım litre, en çok 1,5 litre eklenir
+export function egzersizSuyu(dakika) { return Math.round(Math.min(1500, (dakika / 60) * 500) / 100) * 100; }
+
+/* Yağ enerjinin yüzde 30'u, karbonhidrat kalanı. Karbonhidrat 130 gramın altına düşerse yağ yüzde 20'ye kadar iner
+   (yağ yüzde 20-35 ve karbonhidrat en az 130 g: ABD Ulusal Akademileri; karbonhidrat yüzde 45-60: EFSA). */
+export function makrolar({ kcal, protein }) {
+  const kalan = kcal - protein * 4, yagKcal = Math.max(kcal * 0.2, Math.min(kcal * 0.3, kalan - 520));
+  const bes = (n) => Math.max(0, Math.round(n / 5) * 5);
+  return { yag: bes(yagKcal / 9), karb: bes((kalan - yagKcal) / 4) };
+}
+
+// Kilo azaldıkça harcama da azalır; süre hafta hafta hesaplanır. İki yılı geçerse null.
+function kacHafta(p, kcal, carpan) {
+  let kilo = p.kilo;
+  for (let h = 1; h <= 104; h++) { kilo -= ((gunlukHarcama({ ...p, kilo }, carpan) - kcal) * 7) / KG_KCAL; if (kilo <= p.hedefKilo) return h; if (kilo > p.kilo) return null; }
+  return null;
+}
+
+// Eski hesapla konmuş ve elle değiştirilmemiş kalori, su ve protein hedeflerini yeni hesapla değiştirir; değişen yoksa null
+export const HESAP_SURUMU = 2;
 export function hedefiYenile(profil, hedef) {
-  const eski = hedefHesapla(profil, ESKI_HAREKET);
-  if (hedef.kcal !== eski.kcal || hedef.protein !== eski.protein) return null;
-  const { kcal } = hedefHesapla(profil);
-  return kcal === hedef.kcal ? null : kcal;
+  const eskiProtein = Math.round((Math.min(profil.kilo, 25 * (profil.boy / 100) ** 2) * 1.4) / 5) * 5;
+  const yeni = hedefHesapla(profil), s = { ...hedef };
+  if (hedef.kcal === hedefHesapla(profil, ESKI_HAREKET).kcal && hedef.protein === eskiProtein) s.kcal = yeni.kcal;
+  if (hedef.su === (profil.cinsiyet === 'erkek' ? 2000 : 1600)) s.su = yeni.su;
+  if (hedef.protein === eskiProtein) s.protein = yeni.protein;
+  return s.kcal === hedef.kcal && s.su === hedef.su && s.protein === hedef.protein ? null : s;
 }
 
 /* Köpeğin hâli: hedefe varılmadıysa akşama doğru iştahlanır, gece bitkin düşer.
@@ -95,7 +118,7 @@ export const GEMINI_SORUSU = `Fotoğraftaki öğünün kalorisini tahmin et.
 Her yiyeceği tahmini gramıyla ayrı ayrı yaz. Pişirme yağını ve sosu da hesaba kat.
 Porsiyondan ya da içindekilerden emin değilsen tahmin etmeden önce bana sor.
 Cevabının en sonuna yalnız şu biçimde tek satır ekle, sayıları aralık olarak verme:
-KAYIT: öğünün kısa adı | toplam kalori kcal | toplam protein g`;
+KAYIT: öğünün kısa adı | toplam kalori kcal | protein g | karbonhidrat g | yağ g`;
 
 const S = '(\\d{1,3}(?:[.,]\\d{3})+|\\d+(?:[.,]\\d+)?)';
 const ARALIK = `${S}(?:\\s*(?:-|–|—|ila|ile)\\s*${S})?`;
@@ -111,12 +134,14 @@ export function cevabiOku(metin) {
   const t = String(metin ?? '').replace(/[*_`]/g, '').replace(/\u00a0/g, ' ');
   const kayitlar = [...t.matchAll(/kay[ıiIİ]t\s*:\s*(.+)/giu)];
   if (kayitlar.length) {
-    const p = kayitlar.at(-1)[1].split('|').map((x) => x.trim());
-    const k = p[1]?.match(new RegExp(ARALIK));
-    if (k) {
-      const pr = p[2]?.match(new RegExp(ARALIK));
-      return { ad: p[0].slice(0, 60), kcal: deger(k[1], k[2]), protein: pr ? deger(pr[1], pr[2]) : null, kesin: !k[2] };
-    }
+    const p = kayitlar.at(-1)[1].split('|').map((x) => x.trim()), bulunan = {};
+    // Etiketi varsa etikete, yoksa sıraya göre: kalori, protein, karbonhidrat, yağ
+    p.slice(1).forEach((x, i) => {
+      const m = x.match(new RegExp(ARALIK)); if (!m) return;
+      const ad = /protein/iu.test(x) ? 'protein' : /karb/iu.test(x) ? 'karb' : /ya[ğg]/iu.test(x) ? 'yag' : new RegExp(KCAL, 'iu').test(x) ? 'kcal' : ['kcal', 'protein', 'karb', 'yag'][i];
+      if (ad && !(ad in bulunan)) bulunan[ad] = { n: deger(m[1], m[2]), aralik: Boolean(m[2]) };
+    });
+    if (bulunan.kcal) return { ad: p[0].slice(0, 60), kcal: bulunan.kcal.n, protein: bulunan.protein?.n ?? null, karb: bulunan.karb?.n ?? null, yag: bulunan.yag?.n ?? null, kesin: !bulunan.kcal.aralik };
   }
   const satirlar = t.split(/\r?\n/);
   const re = new RegExp(`${ARALIK}\\s*${KCAL}`, 'giu');
@@ -128,7 +153,52 @@ export function cevabiOku(metin) {
   if (!m) return null;
   const prSatir = satirlar.filter((s) => /protein/iu.test(s)).at(-1) ?? '';
   const pr = prSatir.match(new RegExp(`protein[^\\d\\n]{0,20}${ARALIK}\\s*(?:g|gr|gram)`, 'iu')) ?? prSatir.match(new RegExp(`${ARALIK}\\s*(?:g|gr|gram)\\s*protein`, 'iu'));
-  return { ad: '', kcal: deger(m[1], m[2]), protein: pr ? deger(pr[1], pr[2]) : null, kesin: false };
+  // Karbonhidrat ve yağ yalnız kendi satırlarında aranır; "1 yemek kaşığı yağ 14 g" gibi malzemeler sayılmasın
+  const satirda = (ad) => { const x = satirlar.map((s) => s.match(new RegExp(`^[^\\p{L}\\d]*(?:toplam\\s+)?${ad}[^\\p{L}\\d]*${ARALIK}\\s*(?:g|gr|gram)(?!\\p{L})`, 'iu'))).filter(Boolean).at(-1); return x ? deger(x[1], x[2]) : null; };
+  return { ad: '', kcal: deger(m[1], m[2]), protein: pr ? deger(pr[1], pr[2]) : null, karb: satirda('karbonhidrat(?:lar)?'), yag: satirda('ya[ğg]'), kesin: false };
+}
+
+// Protein ve karbonhidrat 4, yağ 9 kalori. Yazılan kaloriyle belirgin uyuşmuyorsa makrolardan çıkan kaloriyi verir, uyuyorsa null
+export function uyusmazlik({ kcal, protein, karb, yag }) {
+  if ([protein, karb, yag].some((x) => x == null)) return null;
+  const m = Math.round(protein * 4 + karb * 4 + yag * 9);
+  return Math.abs(m - kcal) > Math.max(100, kcal * 0.2) ? m : null;
+}
+
+/* Egzersiz. MET: 2024 Adult Compendium of Physical Activities (kodlar yorumda).
+   agirlik: haftalık 150 dakikaya katkı; 6 MET ve üstü yoğun sayılır ve iki kat yazılır, ağırlık çalışması ayrı bir hedeftir. */
+export const EGZERSIZ = {
+  yuruyus: { ad: 'Yürüyüş', met: 4.8, kat: 1 }, // 17200
+  kosu: { ad: 'Koşu', met: 7.5, kat: 2 }, // 12020
+  bisiklet: { ad: 'Bisiklet', met: 6.8, kat: 2 }, // 01200
+  eliptik: { ad: 'Eliptik', met: 5, kat: 1 }, // 02048
+  kurek: { ad: 'Kürek', met: 5, kat: 1 }, // 02071
+  yuzme: { ad: 'Yüzme', met: 5.8, kat: 1 }, // 18240
+  ip: { ad: 'İp atlama', met: 11, kat: 2 }, // 02068
+  futbol: { ad: 'Futbol', met: 7, kat: 2 }, // 15610
+  agirlik: { ad: 'Ağırlık', met: 3.5, kat: 0 }, // 02054
+  diger: { ad: 'Diğer', met: 5, kat: 1 },
+};
+export const HAFTALIK_DAKIKA = 150; // Dünya Sağlık Örgütü, orta tempo
+// Dinlenirken de yakılan 1 MET çıkarılır; yalnız egzersizin eklediği kalori kalır
+export function egzersizKalorisi(tur, dakika, kilo) { return Math.round(((EGZERSIZ[tur].met - 1) * kilo * dakika) / 60 / 5) * 5; }
+export function egzersizOzeti(liste, bas, bit) {
+  const s = { kcal: 0, dk: 0, adet: 0, esdeger: 0 };
+  for (const e of liste) if (e.gun >= bas && e.gun <= bit) { s.kcal += e.kcal; s.dk += e.dk; s.adet += 1; s.esdeger += e.dk * EGZERSIZ[e.tur].kat; }
+  return s;
+}
+const ayBasi = (gun, fark = 0) => { const [y, a] = gun.split('-').map(Number); return new Date(Date.UTC(y, a - 1 + fark, 1)).toISOString().slice(0, 10); };
+export const haftaBasi = (gun) => gunKaydir(gun, -((gunNo(gun) + 3) % 7)); // pazartesi
+// Grafiğin dönemi: hafta ve ayda gün gün, 6 ayda ay ay çubuk. kayma 0 şimdiki dönem, -1 bir önceki
+export function donem(tur, bugun, kayma = 0) {
+  if (tur === '6ay') {
+    const son = ayBasi(bugun, kayma * 6), cubuklar = [];
+    for (let i = 5; i >= 0; i--) cubuklar.push({ bas: ayBasi(son, -i), bit: gunKaydir(ayBasi(son, 1 - i), -1) });
+    return { bas: cubuklar[0].bas, bit: cubuklar[5].bit, cubuklar };
+  }
+  const bas = tur === 'hafta' ? gunKaydir(haftaBasi(bugun), kayma * 7) : ayBasi(bugun, kayma), bit = tur === 'hafta' ? gunKaydir(bas, 6) : gunKaydir(ayBasi(bas, 1), -1), cubuklar = [];
+  for (let g = bas; g <= bit; g = gunKaydir(g, 1)) cubuklar.push({ bas: g, bit: g });
+  return { bas, bit, cubuklar };
 }
 
 // Her tartım için son 7 günün ortalaması
@@ -190,7 +260,8 @@ export function yedekGecerli(y) {
     nesne(y) && y.surum === 1 && nesne(y.profil) && !profilHatasi(y.profil) && Object.hasOwn(TABAN, y.profil.cinsiyet) && Object.hasOwn(HAREKET, y.profil.hareket) && [0.25, 0.5, 0.75].includes(y.profil.hiz)
     && yazi(y.profil.ad, 40) && (y.profil.isim == null || yazi(y.profil.isim, 40))
     && Array.isArray(y.hedefler) && y.hedefler.length && y.hedefler.every((h) => nesne(h) && gun.test(h.gun) && sayiMi(h.kcal) && sayiMi(h.su) && sayiMi(h.protein))
-    && Array.isArray(y.ogunler) && y.ogunler.every((o) => nesne(o) && yazi(o.id, 60) && yazi(o.ad, 60) && gun.test(o.gun) && sayiMi(o.kcal) && sayiMi(o.zaman) && OGUN.includes(o.ogun) && (o.protein == null || sayiMi(o.protein)))
+    && Array.isArray(y.ogunler) && y.ogunler.every((o) => nesne(o) && yazi(o.id, 60) && yazi(o.ad, 60) && gun.test(o.gun) && sayiMi(o.kcal) && sayiMi(o.zaman) && OGUN.includes(o.ogun) && [o.protein, o.karb, o.yag].every((x) => x == null || sayiMi(x)))
+    && (y.egzersiz === undefined || (Array.isArray(y.egzersiz) && y.egzersiz.every((e) => nesne(e) && yazi(e.id, 60) && gun.test(e.gun) && sayiMi(e.zaman) && typeof e.tur === 'string' && Object.hasOwn(EGZERSIZ, e.tur) && sayiMi(e.dk) && e.dk <= 1440 && sayiMi(e.kcal))))
     && nesne(y.su) && Object.entries(y.su).every(([g, m]) => gun.test(g) && sayiMi(m))
     && nesne(y.kilo) && Object.entries(y.kilo).every(([g, k]) => gun.test(g) && sayiMi(k)),
   );

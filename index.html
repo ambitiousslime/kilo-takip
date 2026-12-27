@@ -14,7 +14,7 @@
 <link rel="icon" href="ikon-192.png">
 <link rel="apple-touch-icon" href="ikon-180.png">
 <link rel="preload" href="yazi/fredoka-tr-700.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="stil.css">
+<link rel="stylesheet" href="stil.css?v=e369f542b0">
 </head>
 <body>
 <main id="kok">
@@ -38,7 +38,8 @@
       <div class="kutu ozet">
         <p class="kalan"><strong id="kalan"></strong> <span id="kalan-ad"></span></p>
         <p id="yenen" class="ikincil"></p>
-        <div class="pr"><img src="gorsel/i-tavuk.webp" alt="" draggable="false"><div><span id="protein"></span><div class="cubuk" id="pr-olcek" role="progressbar" aria-label="Protein" aria-valuemin="0"><i></i></div></div></div>
+        <div id="makro" class="makro"></div>
+        <button type="button" id="egz-serit" class="egz-serit" hidden></button>
         <button type="button" id="ekle" class="ana"><img src="gorsel/i-dolukase.webp" alt="" draggable="false">Öğün ekle</button>
       </div>
       <div class="kutu su">
@@ -53,18 +54,20 @@
       <div id="ogunler" class="liste"></div>
     </div>
   </section>
+  <section id="g-egzersiz" class="sayfa" hidden></section>
   <section id="g-kilo" class="sayfa" hidden></section>
   <section id="g-ayar" class="sayfa" hidden></section>
   <section id="g-kurulum" hidden></section>
 </main>
 <nav id="menu" aria-label="Sayfalar" hidden>
   <button type="button" data-git="bugun"><img src="gorsel/i-ev.webp" alt="" draggable="false">Bugün</button>
+  <button type="button" data-git="egzersiz"><img src="gorsel/i-ayakkabi.webp" alt="" draggable="false">Egzersiz</button>
   <button type="button" data-git="kilo"><img src="gorsel/i-tarti.webp" alt="" draggable="false">Kilo</button>
   <button type="button" data-git="ayar"><img src="gorsel/i-ayar.webp" alt="" draggable="false">Ayarlar</button>
 </nav>
 <dialog id="ogun-d" aria-labelledby="ogun-baslik"></dialog>
 <dialog id="onay-d"></dialog>
 <div id="bildirim" role="status"></div>
-<script type="module" src="app.js"></script>
+<script type="module" src="app.js?v=e369f542b0"></script>
 </body>
 </html>

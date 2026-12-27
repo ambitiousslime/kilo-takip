@@ -1,6 +1,6 @@
 // Açılış: her sayfada tek soru. Ayarlar'dan tek bir soruyu düzeltmek için de aynı sayfalar kullanılır.
-import * as H from './hesap.js';
-import { el, resim, tr } from './arac.js';
+import * as H from './hesap.js?v=e369f542b0';
+import { el, resim, tr } from './arac.js?v=e369f542b0';
 
 const HAREKET = {
   az: ['i-koltuk', 'Çoğunlukla oturarak', 'Ders, bilgisayar'],
@@ -126,13 +126,13 @@ export function kurulumAc(kok, { profil, simdiki, sonKilo, tek, bitti, vazgec })
     clearTimeout(bekle); const s = i; bekle = setTimeout(() => { if (i === s && form.isConnected && !tek) ileri(); }, 320);
   }
   function sonuc() {
-    clearTimeout(bekle); const s = H.hedefHesapla(y), hedef = { kcal: s.kcal, su: s.su, protein: s.protein };
+    clearTimeout(bekle); const s = H.hedefHesapla(y), m = H.makrolar(s), hedef = { kcal: s.kcal, su: s.su, protein: s.protein };
     form.dataset.renk = 'sari'; cubuk.style.width = '100%'; hata.textContent = ''; devam.hidden = true;
     const not = y.kilo > y.hedefKilo ? (s.hafta ? `Böyle gidersen ${tr(y.hedefKilo, y.hedefKilo % 1 ? 1 : 0)} kiloya yaklaşık ${s.hafta} haftada inersin.` : 'Bu hedefle açık çok küçük kalıyor. Hareketini artırırsan daha rahat verirsin.') : 'Bu hedef kilonu korur.';
     sahne.className = 'k-sahne sonuc';
     sahne.replaceChildren(el('div', { class: 'k-ic sagdan' }, resim('k-sevinc', 'k-poz'), el('h1', {}, tek ? 'Yeni günlük hedefin' : `Hazırız ${y.isim}!`),
       el('p', { class: 'k-sayi' }, tr(s.kcal), el('small', {}, ' kalori')), el('p', {}, not),
-      el('div', { class: 'k-iki' }, el('div', {}, resim('i-bardak'), el('b', {}, `${tr(s.su / 1000, 1)} litre`), el('small', {}, 'su')), el('div', {}, resim('i-tavuk'), el('b', {}, `${tr(s.protein)} gram`), el('small', {}, 'protein'))),
+      el('div', { class: 'k-iki' }, el('div', {}, resim('i-bardak'), el('b', {}, `${tr(s.su / 1000, 1)} litre`), el('small', {}, 'su')), el('div', {}, resim('i-tavuk'), el('b', {}, `${tr(s.protein)} gram`), el('small', {}, 'protein')), el('div', {}, resim('i-ekmek'), el('b', {}, `${tr(m.karb)} gram`), el('small', {}, 'karbonhidrat')), el('div', {}, resim('i-avokado'), el('b', {}, `${tr(m.yag)} gram`), el('small', {}, 'yağ'))),
       s.tabanda ? el('p', { class: 'k-aciklama' }, `Seçtiğin hız daha az kalori istiyordu. ${tr(s.kcal)} kalorinin altına doktor kontrolü olmadan inilmediği için burada durdum.`) : '',
       el('p', { class: 'k-aciklama' }, 'Bu bir başlangıç tahmini, iki hafta sonra gerçek kilona göre düzeltirim. Bir hastalığın ya da düzenli ilacın varsa hedefi doktorunla belirle.'),
       el('button', { type: 'button', class: 'ana', onclick: () => bitti(y, hedef) }, tek ? 'Bu hedefe geç' : 'Başla'),
