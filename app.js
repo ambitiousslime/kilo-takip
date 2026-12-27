@@ -1,7 +1,8 @@
-import * as H from './hesap.js?v=e369f542b0';
-import { el, svg, resim, tr } from './arac.js?v=e369f542b0';
-import { kurulumAc, SORULAR } from './kurulum.js?v=e369f542b0';
-import { cubukGrafik, donemAdi } from './egzersiz.js?v=e369f542b0';
+import * as H from './hesap.js?v=52f3a93352';
+import { el, svg, resim, tr } from './arac.js?v=52f3a93352';
+import { kurulumAc, SORULAR } from './kurulum.js?v=52f3a93352';
+import { cubukGrafik, donemAdi } from './egzersiz.js?v=52f3a93352';
+import { planAc, halka, saatGrafigi, sureYaz, sureUzun, pencere } from './oruc.js?v=52f3a93352';
 
 // Başka bir sitenin içine gömülüp kandırma amacıyla kullanılmasın
 if (window.top !== window.self) { document.body.replaceChildren(); throw new Error('Kilo Takip başka bir sayfanın içinde açılmaz.'); }
@@ -14,7 +15,7 @@ let d = oku();
 let gun = H.gunAnahtari();
 let sayfa = 'bugun';
 
-function bosVeri() { return { surum: 1, profil: null, hedefler: [], ogunler: [], egzersiz: [], su: {}, kilo: {}, yedekGunu: null, hesapSurumu: H.HESAP_SURUMU }; }
+function bosVeri() { return { surum: 1, profil: null, hedefler: [], ogunler: [], egzersiz: [], su: {}, kilo: {}, plan: null, yedekGunu: null, hesapSurumu: H.HESAP_SURUMU }; }
 function oku() {
   try {
     const ham = localStorage.getItem(ANAHTAR);
@@ -46,7 +47,7 @@ function onayla(baslik, metin, dugme) {
 }
 
 const hedefi = (g) => d.hedefler.filter((h) => h.gun <= g).at(-1) ?? d.hedefler[0];
-const gununOgunleri = (g) => d.ogunler.filter((o) => o.gun === g).sort((a, b) => a.zaman - b.zaman);
+const gununOgunleri = (g) => d.ogunler.filter((o) => o.gun === g).sort((a, b) => ((H.ogunAni(a) ?? 1e15) - (H.ogunAni(b) ?? 1e15)) || a.zaman - b.zaman);
 const topla = (l, a) => l.reduce((t, o) => t + (o[a] || 0), 0);
 function hedefKoy(yeni) {
   const g = H.gunAnahtari();
@@ -86,6 +87,7 @@ function sozSec() {
   if (!d.ogunler.length) return `Merhaba${isim ? ` ${isim}` : ''}, ben ${ad}! Sen yedikçe kaseye doğru uzayacağım.`;
   const hal = H.kopekHali(saatSimdi(), oran);
   if (hal === 'bitkin') return HAL_SOZU.bitkin[o.length ? 1 : 0];
+  if (hal === 'istah' && d.plan?.oruc && o.length && H.orucDurumu({ ogunler: d.ogunler, plan: d.plan, simdi: H.simdiDk() }).evre === 'oruc') return 'Yemek penceremiz kapandı. Çok açsan yine de bir şeyler ye.';
   if (hal === 'istah') return HAL_SOZU.istah[oran >= 0.6 ? 0 : 1];
   if (!o.length) return isim ? `${isim}, bugün ne yedin?` : 'Bugün ne yedin?';
   if (oran > 1.03) return 'Bugün hedefi geçtik. Yarın yeniden başlarız.';
@@ -114,12 +116,13 @@ function bugunCiz(soz) {
   $('#makro').replaceChildren(makroSutun('i-tavuk', 'Protein', topla(o, 'protein'), h.protein, '#E94B35'), makroSutun('i-ekmek', 'Karbonhidrat', topla(o, 'karb'), m.karb, '#E09112'), makroSutun('i-avokado', 'Yağ', topla(o, 'yag'), m.yag, '#4F9A3A'));
   $('#egz-serit').hidden = !eg.adet;
   $('#egz-serit').replaceChildren(resim('i-ates'), el('span', {}, `${tr(eg.dk)} dakika egzersiz`), el('b', {}, `${tr(eg.kcal)} kalori`));
+  orucKartCiz();
   $('#su-yazi').textContent = `${tr(su / 1000, 1)} / ${tr(suH / 1000, 1)} litre`;
   $('#su-dolgu').style.height = su ? `${Math.min(100, (su / suH) * 100)}%` : '0';
   $('#su-dolgu').style.visibility = su ? 'visible' : 'hidden';
   $('#su-geri').hidden = !su;
   $('#ogunler').replaceChildren(...(o.length ? o.map((x) => el('button', { type: 'button', class: 'satir', onclick: () => ogunAc(x) }, resim(`i-${x.ogun}`),
-    el('span', {}, el('b', {}, x.ad), el('small', { class: 'ikincil' }, [OGUN[x.ogun], x.protein != null && `protein ${tr(x.protein)} g`, x.karb != null && `karb. ${tr(x.karb)} g`, x.yag != null && `yağ ${tr(x.yag)} g`].filter(Boolean).join(', '))),
+    el('span', {}, el('b', {}, x.ad), el('small', { class: 'ikincil' }, [H.ogunAni(x) !== null && H.saateYaz(H.ogunAni(x)), OGUN[x.ogun], x.protein != null && `protein ${tr(x.protein)} g`, x.karb != null && `karb. ${tr(x.karb)} g`, x.yag != null && `yağ ${tr(x.yag)} g`].filter(Boolean).join(', '))),
     el('span', { class: 'deger' }, tr(x.kcal)))) : [el('p', { class: 'bos-yazi' }, 'Henüz öğün yok. İlkini yukarıdan ekle.')]));
 }
 const suYigini = [];
@@ -138,7 +141,7 @@ function suGeri() {
 }
 
 /* ---------- Öğün ekleme ---------- */
-function vakit() { const s = new Date().getHours(); return s >= 4 && s < 11 ? 'kahvalti' : s >= 11 && s < 16 ? 'ogle' : s >= 18 && s < 22 ? 'aksam' : 'ara'; }
+function vakit(s = new Date().getHours()) { return s >= 4 && s < 11 ? 'kahvalti' : s >= 11 && s < 16 ? 'ogle' : s >= 18 && s < 22 ? 'aksam' : 'ara'; }
 function sikYenenler() {
   const m = new Map();
   for (const o of d.ogunler) {
@@ -170,6 +173,9 @@ function ogunAc(eski) {
   const ad = el('input', { type: 'text', name: 'ad', maxlength: 60, autocomplete: 'off', value: eski?.ad ?? '' });
   const kcal = el('input', { type: 'text', name: 'kcal', inputmode: 'numeric', autocomplete: 'off', value: eski ? String(eski.kcal) : '' });
   const gram = Object.fromEntries(['protein', 'karb', 'yag'].map((a) => [a, el('input', { type: 'text', name: a, inputmode: 'numeric', autocomplete: 'off', placeholder: 'g', value: eski?.[a] ?? '' })]));
+  // Bugüne eklenen öğünün saati şimdidir; geçmiş güne eklenende bilinmiyorsa boş kalır
+  const an = eski ? H.ogunAni(eski) : gun === H.gunAnahtari() ? H.simdiDk() : null; let turElle = Boolean(eski);
+  const saat = el('input', { type: 'time', value: an === null ? '' : H.saateYaz(an, ':'), oninput: () => { if (turElle || !H.SAAT.test(saat.value)) return; form.querySelector(`[name=ogun][value=${vakit(Number(saat.value.slice(0, 2)))}]`).checked = true; } });
   const hata = el('p', { class: 'hata', role: 'alert' }), bulundu = el('p', { class: 'bulundu', role: 'status' });
   const cevap = el('textarea', { rows: 2, placeholder: 'Cevabı buraya yapıştır', 'aria-label': "Gemini'nin cevabı", oninput: () => {
     if (!cevap.value.trim()) { bulundu.textContent = ''; return; }
@@ -191,7 +197,7 @@ function ogunAc(eski) {
       g[a] = n === null ? null : Math.round(n);
     }
     k.close();
-    ogunKaydet({ ad: ad.value.trim() || 'Öğün', kcal: Math.round(c), ...g, ogun: new FormData(form).get('ogun') }, eski);
+    ogunKaydet({ ad: ad.value.trim() || 'Öğün', kcal: Math.round(c), ...g, saat: H.SAAT.test(saat.value) ? saat.value : null, ogun: new FormData(form).get('ogun') }, eski);
   } },
     !eski && el('div', { class: 'gemini' },
       el('p', {}, 'Yemeğin fotoğrafını bu soruyla Gemini\'ye gönder.'),
@@ -199,10 +205,10 @@ function ogunAc(eski) {
         el('button', { type: 'button', onclick: async (e) => { const b = e.currentTarget; b.textContent = (await kopyala(H.GEMINI_SORUSU)) ? 'Kopyalandı' : 'Kopyalanamadı'; setTimeout(() => { b.textContent = 'Soruyu kopyala'; }, 2000); } }, 'Soruyu kopyala'),
         el('a', { href: 'https://gemini.google.com/app', target: '_blank', rel: 'noopener noreferrer' }, 'Gemini\'yi aç')),
       cevap, bulundu),
-    el('label', {}, 'Kalori', kcal),
+    el('div', { class: 'iki' }, el('label', {}, 'Kalori', kcal), el('label', {}, 'Kaçta yedin?', saat)),
     el('div', { class: 'uc-sutun' }, el('label', {}, 'Protein', gram.protein), el('label', {}, 'Karbonhidrat', gram.karb), el('label', {}, 'Yağ', gram.yag)),
     el('label', {}, 'Ne yedin?', ad),
-    el('div', { class: 'vakit', role: 'radiogroup', 'aria-label': 'Hangi öğün?' }, Object.entries(OGUN).map(([v, m]) => el('label', {}, el('input', { type: 'radio', name: 'ogun', value: v, checked: v === (eski?.ogun ?? vakit()) }), el('span', {}, resim(`i-${v}`), m)))),
+    el('div', { class: 'vakit', role: 'radiogroup', 'aria-label': 'Hangi öğün?' }, Object.entries(OGUN).map(([v, m]) => el('label', {}, el('input', { type: 'radio', name: 'ogun', value: v, checked: v === (eski?.ogun ?? vakit()), onchange: () => { turElle = true; } }), el('span', {}, resim(`i-${v}`), m)))),
     hata,
     el('button', { class: 'ana' }, eski ? 'Kaydet' : 'Ekle'),
     eski && el('button', { type: 'button', class: 'sade tehlike', onclick: () => {
@@ -211,7 +217,7 @@ function ogunAc(eski) {
     } }, 'Öğünü sil'));
   k.replaceChildren(
     el('div', { class: 'd-ust' }, el('h2', { id: 'ogun-baslik' }, eski ? 'Öğünü düzenle' : gun === H.gunAnahtari() ? 'Öğün ekle' : `Öğün ekle: ${gunAdi(gun)}`), el('button', { type: 'button', class: 'sade', onclick: () => k.close() }, 'Kapat')),
-    sik.length ? el('div', {}, el('p', { class: 'ikincil' }, 'Daha önce yediklerin'), el('div', { class: 'cipler' }, sik.map((o) => el('button', { type: 'button', onclick: () => { k.close(); ogunKaydet({ ad: o.ad, kcal: o.kcal, protein: o.protein ?? null, karb: o.karb ?? null, yag: o.yag ?? null, ogun: vakit() }); } }, resim(`i-${o.ogun}`), el('span', {}, el('b', {}, o.ad), el('small', {}, `${tr(o.kcal)} kalori`)))))) : '',
+    sik.length ? el('div', {}, el('p', { class: 'ikincil' }, 'Daha önce yediklerin'), el('div', { class: 'cipler' }, sik.map((o) => el('button', { type: 'button', onclick: () => { k.close(); ogunKaydet({ ad: o.ad, kcal: o.kcal, protein: o.protein ?? null, karb: o.karb ?? null, yag: o.yag ?? null, saat: gun === H.gunAnahtari() ? H.saateYaz(H.simdiDk(), ':') : null, ogun: vakit() }); } }, resim(`i-${o.ogun}`), el('span', {}, el('b', {}, o.ad), el('small', {}, `${tr(o.kcal)} kalori`)))))) : '',
     form);
   k.showModal(); k.scrollTop = 0;
 }
@@ -222,6 +228,69 @@ function hesapGuncelle() {
   d.hesapSurumu = H.HESAP_SURUMU; const e = d.hedefler.at(-1), y = H.hedefiYenile(d.profil, e); if (!y) return '';
   d.hedefler = [...d.hedefler.slice(0, -1), y];
   return [y.kcal !== e.kcal && `${tr(y.kcal)} kalori`, y.su !== e.su && `${tr(y.su / 1000, 1)} litre su`, y.protein !== e.protein && `${tr(y.protein)} g protein`].filter(Boolean).join(', ');
+}
+
+/* ---------- Oruç ve öğün planı ---------- */
+const orucHali = () => (d.plan?.oruc ? H.orucDurumu({ ogunler: d.ogunler, plan: d.plan, simdi: H.simdiDk() }) : null);
+// Günün öğünleri: ilk öğün yendiyse saatler ona göre kayar, kalan kalori kalan öğünlere bölünür
+function gununPlani() {
+  const g = H.gunAnahtari(), o = gununOgunleri(g), h = hedefi(g), ilk = o.map(H.ogunAni).find((x) => x !== null), kume = H.ogunKumeleri(o), yenen = kume.length, n = d.plan.ogun, kalanOgun = Math.max(0, n - yenen);
+  const kapandi = Boolean(d.plan.oruc && o.length && ['oruc', 'tamam'].includes(orucHali().evre)); // bugünkü pencere kapandı
+  const saatler = H.ogunPlani({ ...d.plan, bas: ilk === undefined ? d.plan.bas : H.saateYaz(ilk, ':') }), kalanKcal = Math.max(0, h.kcal - topla(o, 'kcal')), kalanPr = Math.max(0, h.protein - topla(o, 'protein'));
+  const pay = kalanOgun ? { kcal: Math.round(kalanKcal / kalanOgun / 10) * 10, protein: Math.round(kalanPr / kalanOgun / 5) * 5 } : null;
+  return { satirlar: saatler.map((s, i) => ({ saat: H.saateYaz(s), kume: kume[i], pay })), kapandi, siradaki: !kapandi && kalanOgun && pay.kcal >= 100 ? { saat: H.saateYaz(saatler[yenen]), ...pay } : null, kalanKcal, kalanOgun };
+}
+const ORUC_YAZI = {
+  yemek: (s) => ({ poz: 'k-yemek', renk: '#E94B35', zemin: 'sari', baslik: 'Yemek penceren açık', buyuk: sureYaz(s.kalan), ek: 'kaldı', alt: `Kapanış ${H.saateYaz(s.bit)}. Son lokmanı ondan önce ye.` }),
+  oruc: (s) => { const t = new Date().getHours(); return { poz: t >= 22 || t < 8 ? 'k-uyku' : 'k-saat', renk: '#5B45B0', zemin: 'mor', baslik: 'Oruçtasın', buyuk: sureYaz(s.gecen), ek: 'oldu', alt: `${d.plan.oruc} saat dolmasına ${sureYaz(s.kalan)} var. Bitiş ${H.saateYaz(s.bit)}, sıradaki öğün ${H.saateYaz(s.siradaki)}.` }; },
+  tamam: (s) => ({ poz: 'k-madalya', renk: '#1F8A57', zemin: 'yesil', baslik: `${d.plan.oruc} saat tamam!`, buyuk: sureYaz(s.gecen), ek: 'oldu', alt: s.siradaki > H.simdiDk() ? `Planında ilk öğün ${H.saateYaz(s.siradaki)}. Acıktıysan şimdi de yiyebilirsin.` : 'Yiyebilirsin. İlk öğününü yazınca yemek penceren açılır.' }),
+  uzun: (s) => ({ poz: 'k-merak', renk: '#B3201A', zemin: 'sari', baslik: 'Çok uzun sürdü', buyuk: sureYaz(s.gecen), ek: 'oldu', alt: 'Artık bir şeyler ye. Yediysen öğününü yaz, sayaç düzelsin.' }),
+  bilinmiyor: () => ({ poz: 'k-merak', renk: '#5B45B0', zemin: 'mor', baslik: 'Son öğününü yaz', buyuk: '', ek: '', alt: 'Orucu son öğününün saatinden sayıyorum. Öğün ekleyince sayaç başlar.' }),
+};
+function orucKartCiz() {
+  const k = $('#oruc-kart'); k.hidden = !d.plan || gun !== H.gunAnahtari(); if (k.hidden) return;
+  const s = orucHali(), sonraki = gununPlani().siradaki, sy = sonraki && `Sıradaki öğün ${sonraki.saat}, yaklaşık ${tr(sonraki.kcal)} kalori`;
+  const y = s && ORUC_YAZI[s.evre](s), alt = !s || s.evre === 'yemek' ? sy || 'Bugünkü öğünlerin tamam' : s.evre === 'oruc' ? `Bitiş ${H.saateYaz(s.bit)}, ${sureYaz(s.kalan)} kaldı`  : s.evre === 'tamam' ? 'Yiyebilirsin' : s.evre === 'uzun' ? 'Bir şeyler ye ya da öğününü yaz' : 'Öğün ekleyince sayaç başlar';
+  k.replaceChildren(s ? halka(s.toplam ? s.gecen / s.toplam : 0, null, y.renk) : resim('i-sure'), el('span', {}, el('b', {}, !s ? 'Öğün planın' : s.evre === 'yemek' ? `Pencere açık, ${sureYaz(s.kalan)} kaldı` : s.evre === 'bilinmiyor' ? y.baslik : `${y.baslik}${s.evre === 'oruc' ? `, ${sureYaz(s.gecen)}` : ''}`), el('small', {}, alt)));
+}
+function orucUst() {
+  const s = orucHali(), y = s ? ORUC_YAZI[s.evre](s) : { poz: 'k-yemek', zemin: 'sari', baslik: 'Öğün planın', alt: 'Oruç kapalı. Öğünlerini saatlerine göre planlıyorum.' };
+  return el('div', { id: 'oruc-ust', class: `kutu oruc-ust ${y.zemin}` }, el('h2', {}, y.baslik), s ? halka(s.toplam ? s.gecen / s.toplam : 0, y.poz, y.renk) : resim(y.poz), y.buyuk ? el('p', { class: 'buyuk' }, y.buyuk, el('small', {}, ` ${y.ek}`)) : '', el('p', {}, y.alt));
+}
+let orucKayma = 0;
+function orucCiz() {
+  const bas = el('h1', {}, 'Oruç ve öğün'), kok = $('#g-oruc');
+  if (!d.plan) {
+    kok.replaceChildren(bas, el('div', { class: 'kutu oruc-ust mor' }, resim('k-saat'), el('h2', {}, 'Kaç saat oruç tutmalısın?'), el('p', {}, 'Dört kısa soruya cevap ver. Sana uygun süreyi, yemek pencereni ve öğün saatlerini çıkarayım.'), el('button', { type: 'button', class: 'ana', onclick: () => git('plan') }, 'Planımı çıkar')),
+      orucBilgi()); return;
+  }
+  const bg = H.gunAnahtari(), p = gununPlani(), g = H.gunlukSaatler(d.ogunler), hb = H.gunKaydir(H.haftaBasi(bg), orucKayma * 7), gunler = Array.from({ length: 7 }, (_, i) => { const x = H.gunKaydir(hb, i); return { gun: x, veri: g[x] }; });
+  const olculen = gunler.filter((x) => x.veri?.oruc), ort = olculen.length ? olculen.reduce((t, x) => t + x.veri.oruc, 0) / olculen.length : 0, tutan = olculen.filter((x) => H.orucTuttu(x.veri.oruc, d.plan.oruc)).length;
+  const k = H.orucKademesi({ plan: d.plan, ogunler: d.ogunler, bugun: bg }), kay = (n) => { orucKayma += n; orucCiz(); };
+  kok.replaceChildren(bas, orucUst(),
+    el('button', { type: 'button', class: 'ana', style: 'margin:14px 0 5px', onclick: () => { gun = bg; ogunAc(); } }, resim('i-dolukase'), 'Öğün ekle'),
+    k ? el('div', { class: 'kutu oneri-kutu', style: 'margin-top:14px' }, el('p', {}, k.yon === 'yukari' ? `Son iki haftada ${k.gun} günün ${k.tuttu} gününde ${d.plan.oruc} saati tutturdun. İstersen ${k.saat} saate geçebilirsin, geçmen şart değil.` : `${d.plan.oruc} saat zor geliyor gibi: ${k.gun} günün ${k.tuttu} gününde tuttu. ${k.saat} saat daha sürdürülebilir olur.`), el('button', { type: 'button', class: 'ana', onclick: () => { d.plan = { ...d.plan, oruc: k.saat, bas: H.pencereBasi(d.plan.bas, k.saat), kuruldu: bg }; if (yaz()) { orucCiz(); bildir(`Yeni planın ${k.saat} saat`); } } }, `${k.saat} saate geç`)) : '',
+    el('h2', {}, 'Bugünkü öğünlerin'),
+    el('div', { class: 'kutu liste-kutu' }, p.satirlar.map((x, i) => el('div', { class: `plan-ogun${x.kume ? ' yendi' : p.kapandi ? ' gecti' : ''}` }, el('b', {}, x.kume ? '✓' : p.kapandi ? '–' : x.saat), el('span', {}, `${i + 1}. öğün`), el('span', { class: 'deger' }, x.kume ? `${x.kume.an === null ? '' : `${H.saateYaz(x.kume.an)}, `}${tr(x.kume.kcal)} kalori` : p.kapandi ? 'yenmedi' : `${tr(x.pay.kcal)} kalori, ${tr(x.pay.protein)} g protein`))),
+      p.kapandi && p.kalanOgun && p.kalanKcal > 150 ? el('p', { class: 'ikincil', style: 'padding:8px 4px' }, `Yemek penceren kapandı, bugün ${tr(p.kalanKcal)} kalori eksik kaldı. Çok açsan küçük bir öğün ye, yarın planına dönersin.`) : '',
+      !p.kalanOgun && p.kalanKcal > 150 ? el('p', { class: 'ikincil', style: 'padding:8px 4px' }, `${tr(p.kalanKcal)} kalorin daha var. Açsan küçük bir öğün ekleyebilirsin.`) : ''),
+    el('h2', {}, 'Hangi saatte yedin?'),
+    el('div', { class: 'kutu' }, el('div', { class: 'donem', style: 'margin-top:-8px' }, el('button', { type: 'button', class: 'yuvarlak', 'aria-label': 'Önceki hafta', onclick: () => kay(-1) }, '‹'), el('b', {}, donemAdi('hafta', { bas: hb, bit: H.gunKaydir(hb, 6) })), el('button', { type: 'button', class: 'yuvarlak', 'aria-label': 'Sonraki hafta', disabled: orucKayma >= 0, onclick: () => kay(1) }, '›')),
+      saatGrafigi({ gunler, plan: d.plan, bugun: bg }), el('div', { class: 'anahtar' }, el('span', {}, el('i', { class: 'i-nokta' }), 'Öğün'), d.plan.oruc && el('span', {}, el('i', { class: 'i-bant' }), 'Yemek penceren')),
+      el('p', { style: 'margin-top:10px' }, olculen.length ? `Ortalama oruç ${sureUzun(ort)}.${d.plan.oruc ? ` ${olculen.length} günün ${tutan} gününde hedefi tutturdun.` : ''} Günlerin altındaki sayı, o sabaha kadar kaç saat aç kaldığın.` : 'Üst üste iki gün saatli öğün yazınca oruç süren burada görünür.')),
+    el('h2', {}, 'Planın'),
+    el('div', { class: 'kutu' }, el('p', { class: 'buyuk' }, d.plan.oruc ? `${d.plan.oruc} saat` : 'Oruç yok', d.plan.oruc ? el('small', {}, ' oruç') : ''), el('p', { style: 'margin-top:6px' }, `${d.plan.oruc ? `Yemek penceresi ${pencere(d.plan)}, ` : `İlk öğün ${H.saateYaz(H.dakikaya(d.plan.bas))}, `}günde ${d.plan.ogun} öğün.`),
+      el('div', { class: 'yigin' }, el('button', { type: 'button', onclick: () => git('plan', 'duzenle') }, 'Planı düzenle'), el('button', { type: 'button', class: 'sade', onclick: () => git('plan') }, 'Soruları yeniden cevapla'))),
+    orucBilgi());
+}
+function orucBilgi() {
+  return el('details', { class: 'kutu kaynak', style: 'margin-top:14px' }, el('summary', {}, 'Oruç gerçekten işe yarıyor mu?'),
+    el('p', {}, 'Kilo verdiren kalori açığıdır. Aynı kaloriyi yiyenler karşılaştırıldığında oruç tek başına belirgin fark yaratmıyor. İşe yarıyorsa gece atıştırmasını kestiği ve daha az yemeyi kolaylaştırdığı için yarıyor.'),
+    el('p', {}, 'Su, sade çay ve sade kahve orucu bozmaz. Süt, şeker ve kalorili içecekler bozar.'),
+    el('p', {}, 'Başın dönerse, titrersen ya da çok halsiz kalırsan orucu bırak ve bir şeyler ye. Süreyi tutturmak bundan önemli değil.'));
+}
+function planCiz(tek) {
+  planAc($('#g-plan'), { plan: tek === 'duzenle' ? d.plan : null, vazgec: () => git('oruc'), bitti: (y) => { d.plan = { ...y, kuruldu: d.plan?.oruc === y.oruc ? d.plan.kuruldu : H.gunAnahtari() }; if (yaz()) { orucKayma = 0; git('oruc'); bildir('Planın hazır'); } } });
 }
 
 /* ---------- Egzersiz ---------- */
@@ -382,6 +451,7 @@ function ayarCiz() {
       el('p', {}, 'Su: kilo başına 30 ml içecek. EFSA ve ABD Ulusal Akademileri sınırlarının içinde tutulur. Çay, kahve ve ayran da sayılır, yemekteki su sayılmaz.'),
       el('p', {}, 'Protein: kilo başına 1,4–1,6 gram, Uluslararası Spor Beslenmesi Derneği aralığı. Yağ kalorinin yaklaşık yüzde 30\'u, kalanı karbonhidrat.'),
       el('p', {}, 'Egzersiz: 2024 Fiziksel Aktivite Kataloğu. Haftalık 150 dakika Dünya Sağlık Örgütü önerisi.'),
+      el('p', {}, 'Oruç: önerim şu an kaç saat aç kaldığına göre bir basamak üstü. Yemek penceresi 8 saatin altına inenlerde kalp riskiyle ilişki bulunduğu için 16 saatin üstünü önermiyorum.'),
       el('p', {}, 'Hepsi ortalama değerdir. Kişiye göre en doğru sayıyı iki haftalık kilo gidişin verir.')),
     el('h2', {}, 'Yedek'), el('div', { class: 'kutu' }, el('p', {}, d.yedekGunu ? `Son yedek: ${gunAdi(d.yedekGunu)}.` : 'Kayıtların yalnız bu telefonda. Uygulamayı silersen onlar da gider, ayda bir yedek al.'),
       el('div', { class: 'yigin' }, el('button', { type: 'button', onclick: yedekAl }, 'Yedeği dışa aktar'), el('button', { type: 'button', onclick: () => dosya.click() }, 'Yedekten geri yükle'), dosya)),
@@ -408,16 +478,16 @@ async function yedekYukle(girdi) {
 function git(s, tek) {
   if (!d.profil) s = 'kurulum';
   sayfa = s;
-  for (const x of ['bugun', 'egzersiz', 'kilo', 'ayar', 'kurulum']) $(`#g-${x}`).hidden = x !== s;
-  $('#menu').hidden = s === 'kurulum';
+  for (const x of ['bugun', 'oruc', 'plan', 'egzersiz', 'kilo', 'ayar', 'kurulum']) $(`#g-${x}`).hidden = x !== s;
+  $('#menu').hidden = s === 'kurulum' || s === 'plan';
   document.querySelectorAll('#menu button').forEach((b) => (b.dataset.git === s ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current')));
   ciz(tek); window.scrollTo(0, 0);
 }
 function ciz(tek) {
   const st = new Date().getHours(), gece = st >= 20 || st < 6;
   document.body.classList.toggle('gece', gece);
-  $('meta[name=theme-color]').content = sayfa === 'bugun' ? (gece ? '#4F4B9A' : '#FFD25A') : sayfa === 'kurulum' ? '#FFD25A' : '#F6F2F8';
-  if (sayfa === 'bugun') bugunCiz(); else if (sayfa === 'egzersiz') egzersizCiz(); else if (sayfa === 'kilo') kiloCiz(); else if (sayfa === 'ayar') ayarCiz(); else kurulumCiz(tek);
+  $('meta[name=theme-color]').content = sayfa === 'bugun' ? (gece ? '#4F4B9A' : '#FFD25A') : sayfa === 'kurulum' || sayfa === 'plan' ? '#FFD25A' : '#F6F2F8';
+  if (sayfa === 'bugun') bugunCiz(); else if (sayfa === 'oruc') orucCiz(); else if (sayfa === 'plan') planCiz(tek); else if (sayfa === 'egzersiz') egzersizCiz(); else if (sayfa === 'kilo') kiloCiz(); else if (sayfa === 'ayar') ayarCiz(); else kurulumCiz(tek);
 }
 $('#gun-geri').onclick = () => { pozKapat(); gun = H.gunKaydir(gun, -1); bugunCiz(); };
 $('#gun-ileri').onclick = () => { if (gun < H.gunAnahtari()) { gun = H.gunKaydir(gun, 1); bugunCiz(); } };
@@ -425,14 +495,18 @@ document.querySelectorAll('[data-su]').forEach((b) => { b.onclick = () => suEkle
 $('#su-geri').onclick = suGeri;
 $('#ekle').onclick = () => ogunAc();
 $('#egz-serit').onclick = () => git('egzersiz');
+$('#oruc-kart').onclick = () => git('oruc');
 $('#menu').onclick = (e) => { const b = e.target.closest('[data-git]'); if (b) { if (b.dataset.git === 'bugun') gun = H.gunAnahtari(); git(b.dataset.git); } };
 $('#ogun-d').addEventListener('click', (e) => { if (e.target === e.currentTarget && ![...e.currentTarget.querySelectorAll('input[type=text]')].some((i) => i.value)) e.currentTarget.close(); });
 // Uygulama gece açık kalırsa yeni güne geç
 let sonGun = H.gunAnahtari();
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState !== 'visible' || !d.profil) return;
+  if (d.plan && sayfa === 'bugun') orucKartCiz(); else if (d.plan && sayfa === 'oruc') $('#oruc-ust')?.replaceWith(orucUst());
   const s = H.gunAnahtari(); if (s !== sonGun) { if (gun === sonGun) gun = s; sonGun = s; if (!$('dialog[open]') && sayfa !== 'kurulum') ciz(); }
 });
+// Sayaç yarım dakikada bir ilerler
+setInterval(() => { if (!d.plan || document.visibilityState !== 'visible') return; if (sayfa === 'bugun') orucKartCiz(); else if (sayfa === 'oruc') $('#oruc-ust')?.replaceWith(orucUst()); }, 30 * 1000);
 setInterval(() => { if (sayfa === 'bugun' && d.profil && document.visibilityState === 'visible' && $('#poz').hidden && !$('dialog[open]')) ciz(); }, 5 * 60 * 1000);
 document.querySelectorAll('#uzun img').forEach((i) => i.addEventListener('load', uclariOlc));
 window.addEventListener('resize', uclariOlc);

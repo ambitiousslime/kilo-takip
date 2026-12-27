@@ -250,6 +250,71 @@ export function hedefOnerisi({ gunlukKcal, kilolar, profil, hedefKcal, sonAyar, 
   return { durum: 'oneri', yeni, haftalikKg };
 }
 
+/* ---------- Öğün saatleri ve aralıklı oruç ----------
+   Zaman, 1970'ten bu yana yerel dakika olarak tutulur. Uygulama günü 04.00'te başlar.
+   En uzun oruç 16 saat: yemek penceresi 8 saatin altına inince kalp-damar ölümüyle ilişki bildirildi (NHANES, 2025). */
+export const ORUC_SAATLERI = [12, 14, 16];
+const ASIRI = 20 * 60; // bundan uzun açlık kutlanmaz, başarı sayılmaz
+export const orucTuttu = (dk, saat) => dk >= saat * 60 - 15 && dk < ASIRI;
+export const SAAT = /^([01]\d|2[0-3]):[0-5]\d$/;
+const GB = GUN_BASI_SAATI * 60;
+export const dakikaya = (saat) => { const [s, d] = saat.split(':').map(Number); return s * 60 + d; };
+export function saateYaz(dk, ayrac = '.') { const m = ((Math.round(dk) % 1440) + 1440) % 1440, iki = (n) => String(n).padStart(2, '0'); return `${iki(Math.floor(m / 60))}${ayrac}${iki(m % 60)}`; }
+export const simdiDk = (t = new Date()) => gunNo(yerelGun(t)) * 1440 + t.getHours() * 60 + t.getMinutes();
+// Uygulama gününün içindeki bir saat: 04.00'ten öncesi ertesi takvim gününe düşer
+export function anDk(gun, saat) { const m = dakikaya(saat); return gunNo(gun) * 1440 + m + (m < GB ? 1440 : 0); }
+export const anGunu = (an) => new Date(Math.floor((an - GB) / 1440) * 86400000).toISOString().slice(0, 10);
+// Saat alanı olmayan eski kayıtta, öğün kendi gününde eklendiyse eklenme anı kullanılır
+export function ogunAni(o) {
+  if (o.saat) return anDk(o.gun, o.saat);
+  const z = new Date(o.zaman); return o.saat === undefined && o.zaman > 1e12 && gunAnahtari(z) === o.gun ? simdiDk(z) : null;
+}
+// Gün gün: ilk ve son öğün anı, öğün anları ve bir önceki günden bu yana geçen oruç (dakika)
+export function gunlukSaatler(ogunler) {
+  const g = {};
+  for (const o of ogunler) { const an = ogunAni(o); if (an !== null) (g[o.gun] ??= { anlar: [] }).anlar.push(an); }
+  for (const k of Object.keys(g).sort()) { const x = g[k]; x.anlar.sort((a, b) => a - b); x.ilk = x.anlar[0]; x.son = x.anlar.at(-1); const once = g[gunKaydir(k, -1)]; x.oruc = once ? x.ilk - once.son : null; }
+  return g;
+}
+// Alışkanlıktan öneri: kendiliğinden kaç saat aç kalıyorsa bir basamak üstü, en çok 16
+export function orucOnerisi(ilk, son) {
+  const i = dakikaya(ilk), dogal = 1440 - ((dakikaya(son) - i + 1440) % 1440);
+  return { dogal, saat: dogal < 12 * 60 ? 12 : dogal < 14 * 60 ? 14 : 16 };
+}
+// Pencere alıştığı ilk öğünle başlar, ama akşam yemeği dışarıda kalmasın diye en erken 19.00'da biter
+export function pencereBasi(ilk, oruc) { return saateYaz(Math.ceil(Math.max(anDk('1970-01-01', ilk), 19 * 60 - (24 - oruc) * 60) / 15) * 15, ':'); }
+
+/* Şu anki durum. evre: 'yemek' (pencere açık), 'oruc', 'tamam' (süre doldu), 'uzun' (20 saati geçti), 'bilinmiyor' (iki gündür öğün yok) */
+export function orucDurumu({ ogunler, plan, simdi }) {
+  const anlar = ogunler.map(ogunAni).filter((x) => x !== null && x <= simdi).sort((a, b) => a - b), W = (24 - plan.oruc) * 60, H = plan.oruc * 60;
+  const bugun = anGunu(simdi), ilk = anlar.find((x) => anGunu(x) === bugun), son = anlar.at(-1);
+  if (ilk !== undefined && simdi < ilk + W) return { evre: 'yemek', bas: ilk, bit: ilk + W, kalan: ilk + W - simdi, gecen: simdi - ilk, toplam: W };
+  if (son === undefined || simdi - son > 2880) return { evre: 'bilinmiyor' };
+  const gecen = simdi - son, bit = son + H, planli = anDk(anGunu(bit), plan.bas);
+  return { evre: gecen >= ASIRI ? 'uzun' : gecen >= H ? 'tamam' : 'oruc', bas: son, bit, kalan: Math.max(0, H - gecen), gecen, toplam: H, siradaki: Math.max(bit, planli) };
+}
+// Günün öğün saatleri: ilki pencerenin başında, sonuncusu kapanmadan yarım saat önce, arası eşit
+export function ogunPlani({ oruc, bas, ogun }) {
+  const b = anDk('1970-01-01', bas), sure = (oruc ? 24 - oruc : 12) * 60 - 30;
+  return Array.from({ length: ogun }, (_, i) => Math.round((b + (sure * i) / (ogun - 1)) / 15) * 15);
+}
+// Bir saat içinde yenenler tek öğün sayılır; 150 kalorinin altındaki atıştırma öğün sayılmaz
+export function ogunKumeleri(ogunler) {
+  const l = ogunler.map((o) => [ogunAni(o) ?? Infinity, o.kcal]).sort((a, b) => a[0] - b[0]), k = [];
+  for (const [an, kcal] of l) { const s = k.at(-1); if (s && (an - s.an <= 60 || an === s.an)) { s.kcal += kcal; s.an = an; } else k.push({ ilk: an, an, kcal }); }
+  return k.filter((x) => x.kcal >= 150).map((x) => ({ an: x.ilk === Infinity ? null : x.ilk, kcal: x.kcal }));
+}
+// Son iki haftaya bakıp bir basamak yukarı ya da aşağı önerir; yeterli kayıt yoksa null
+export function orucKademesi({ plan, ogunler, bugun }) {
+  if (!plan.oruc || gunNo(bugun) - gunNo(plan.kuruldu) < 14) return null;
+  const g = gunlukSaatler(ogunler), l = []; for (let i = 1; i <= 14; i++) { const x = g[gunKaydir(bugun, -i)]; if (x?.oruc != null) l.push(x.oruc); }
+  if (l.length < 10) return null;
+  const tuttu = l.filter((x) => orucTuttu(x, plan.oruc)).length, i = ORUC_SAATLERI.indexOf(plan.oruc);
+  if (tuttu / l.length >= 0.8 && i < 2) return { yon: 'yukari', saat: ORUC_SAATLERI[i + 1], tuttu, gun: l.length };
+  if (tuttu / l.length < 0.4 && i > 0) return { yon: 'asagi', saat: ORUC_SAATLERI[i - 1], tuttu, gun: l.length };
+  return null;
+}
+
 export function yedekGecerli(y) {
   const nesne = (x) => x && typeof x === 'object' && !Array.isArray(x);
   const gun = /^\d{4}-\d{2}-\d{2}$/;
@@ -260,7 +325,8 @@ export function yedekGecerli(y) {
     nesne(y) && y.surum === 1 && nesne(y.profil) && !profilHatasi(y.profil) && Object.hasOwn(TABAN, y.profil.cinsiyet) && Object.hasOwn(HAREKET, y.profil.hareket) && [0.25, 0.5, 0.75].includes(y.profil.hiz)
     && yazi(y.profil.ad, 40) && (y.profil.isim == null || yazi(y.profil.isim, 40))
     && Array.isArray(y.hedefler) && y.hedefler.length && y.hedefler.every((h) => nesne(h) && gun.test(h.gun) && sayiMi(h.kcal) && sayiMi(h.su) && sayiMi(h.protein))
-    && Array.isArray(y.ogunler) && y.ogunler.every((o) => nesne(o) && yazi(o.id, 60) && yazi(o.ad, 60) && gun.test(o.gun) && sayiMi(o.kcal) && sayiMi(o.zaman) && OGUN.includes(o.ogun) && [o.protein, o.karb, o.yag].every((x) => x == null || sayiMi(x)))
+    && Array.isArray(y.ogunler) && y.ogunler.every((o) => nesne(o) && yazi(o.id, 60) && yazi(o.ad, 60) && gun.test(o.gun) && sayiMi(o.kcal) && sayiMi(o.zaman) && OGUN.includes(o.ogun) && [o.protein, o.karb, o.yag].every((x) => x == null || sayiMi(x)) && (o.saat == null || (typeof o.saat === 'string' && SAAT.test(o.saat))))
+    && (y.plan == null || (nesne(y.plan) && [0, ...ORUC_SAATLERI].includes(y.plan.oruc) && typeof y.plan.bas === 'string' && SAAT.test(y.plan.bas) && [2, 3, 4, 5].includes(y.plan.ogun) && typeof y.plan.kuruldu === 'string' && gun.test(y.plan.kuruldu)))
     && (y.egzersiz === undefined || (Array.isArray(y.egzersiz) && y.egzersiz.every((e) => nesne(e) && yazi(e.id, 60) && gun.test(e.gun) && sayiMi(e.zaman) && typeof e.tur === 'string' && Object.hasOwn(EGZERSIZ, e.tur) && sayiMi(e.dk) && e.dk <= 1440 && sayiMi(e.kcal))))
     && nesne(y.su) && Object.entries(y.su).every(([g, m]) => gun.test(g) && sayiMi(m))
     && nesne(y.kilo) && Object.entries(y.kilo).every(([g, k]) => gun.test(g) && sayiMi(k)),
