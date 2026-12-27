@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex, nofollow">
+<title>Kilo Takip</title>
+<meta name="theme-color" content="#FFD25A">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Kilo Takip">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="ikon-192.png">
+<link rel="apple-touch-icon" href="ikon-180.png">
+<link rel="preload" href="yazi/fredoka-tr-700.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="stil.css">
+</head>
+<body>
+<main id="kok">
+  <section id="g-bugun" hidden>
+    <div class="sahne">
+      <div class="gun">
+        <button type="button" id="gun-geri" class="yuvarlak" aria-label="Önceki gün">‹</button>
+        <h1 id="gun-ad"></h1>
+        <button type="button" id="gun-ileri" class="yuvarlak" aria-label="Sonraki gün">›</button>
+      </div>
+      <p id="soz" class="soz" aria-live="polite"></p>
+      <div class="park">
+        <div id="uzun" class="uzun" role="img">
+          <img class="u-arka" src="gorsel/normal-arka.webp" alt="" draggable="false"><i class="u-orta"></i><img class="u-on" src="gorsel/normal-on.webp" alt="" draggable="false">
+        </div>
+        <img class="kase" src="gorsel/i-kase.webp" alt="" draggable="false">
+        <img id="poz" class="poz" alt="" hidden draggable="false">
+      </div>
+    </div>
+    <div class="tabla">
+      <div class="kutu ozet">
+        <p class="kalan"><strong id="kalan"></strong> <span id="kalan-ad"></span></p>
+        <p id="yenen" class="ikincil"></p>
+        <div class="pr"><img src="gorsel/i-tavuk.webp" alt="" draggable="false"><div><span id="protein"></span><div class="cubuk" id="pr-olcek" role="progressbar" aria-label="Protein" aria-valuemin="0"><i></i></div></div></div>
+        <button type="button" id="ekle" class="ana"><img src="gorsel/i-dolukase.webp" alt="" draggable="false">Öğün ekle</button>
+      </div>
+      <div class="kutu su">
+        <i id="su-dolgu" class="su-dolgu"></i>
+        <div class="su-ust"><h2>Su</h2><span id="su-yazi"></span><button type="button" id="su-geri" class="geri-al">Geri al</button></div>
+        <div class="su-dugme">
+          <button type="button" data-su="200"><img src="gorsel/i-bardak.webp" alt="" draggable="false"><span><b>Bardak</b><small>200 ml</small></span></button>
+          <button type="button" data-su="500"><img src="gorsel/i-sise.webp" alt="" draggable="false"><span><b>Şişe</b><small>500 ml</small></span></button>
+        </div>
+      </div>
+      <h2 class="baslik">Öğünler</h2>
+      <div id="ogunler" class="liste"></div>
+    </div>
+  </section>
+  <section id="g-kilo" class="sayfa" hidden></section>
+  <section id="g-ayar" class="sayfa" hidden></section>
+  <section id="g-kurulum" hidden></section>
+</main>
+<nav id="menu" aria-label="Sayfalar" hidden>
+  <button type="button" data-git="bugun"><img src="gorsel/i-ev.webp" alt="" draggable="false">Bugün</button>
+  <button type="button" data-git="kilo"><img src="gorsel/i-tarti.webp" alt="" draggable="false">Kilo</button>
+  <button type="button" data-git="ayar"><img src="gorsel/i-ayar.webp" alt="" draggable="false">Ayarlar</button>
+</nav>
+<dialog id="ogun-d" aria-labelledby="ogun-baslik"></dialog>
+<dialog id="onay-d"></dialog>
+<div id="bildirim" role="status"></div>
+<script type="module" src="app.js"></script>
+</body>
+</html>
