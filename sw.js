@@ -1,5 +1,5 @@
 // İnternet varsa güncel dosyayı al, yoksa kayıtlı kopyayla aç.
-const DEPO = 'kilo-takip-52f3a93352'; // yayinla.py her yayında yeni ad verir
+const DEPO = 'kilo-takip-6c9b961760'; // yayinla.py her yayında yeni ad verir
 const DOSYALAR = [
   './', 'index.html', 'stil.css', 'app.js', 'hesap.js', 'arac.js',
   'kurulum.js', 'egzersiz.js', 'oruc.js', 'manifest.webmanifest', 'ikon-180.png', 'ikon-192.png',

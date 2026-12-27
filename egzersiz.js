@@ -1,5 +1,5 @@
 // Egzersiz sayfasının çubuk grafiği
-import { el, svg, tr } from './arac.js?v=52f3a93352';
+import { el, svg, tr } from './arac.js?v=6c9b961760';
 
 const tarih = (gun, secenek) => new Date(`${gun}T00:00:00Z`).toLocaleDateString('tr-TR', { timeZone: 'UTC', ...secenek });
 export function donemAdi(tur, { bas, bit }) {

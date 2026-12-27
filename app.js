@@ -1,8 +1,8 @@
-import * as H from './hesap.js?v=52f3a93352';
-import { el, svg, resim, tr } from './arac.js?v=52f3a93352';
-import { kurulumAc, SORULAR } from './kurulum.js?v=52f3a93352';
-import { cubukGrafik, donemAdi } from './egzersiz.js?v=52f3a93352';
-import { planAc, halka, saatGrafigi, sureYaz, sureUzun, pencere } from './oruc.js?v=52f3a93352';
+import * as H from './hesap.js?v=6c9b961760';
+import { el, svg, resim, tr } from './arac.js?v=6c9b961760';
+import { kurulumAc, SORULAR } from './kurulum.js?v=6c9b961760';
+import { cubukGrafik, donemAdi } from './egzersiz.js?v=6c9b961760';
+import { planAc, halka, saatGrafigi, sureYaz, sureUzun, pencere } from './oruc.js?v=6c9b961760';
 
 // Başka bir sitenin içine gömülüp kandırma amacıyla kullanılmasın
 if (window.top !== window.self) { document.body.replaceChildren(); throw new Error('Kilo Takip başka bir sayfanın içinde açılmaz.'); }
@@ -285,7 +285,7 @@ function orucCiz() {
 }
 function orucBilgi() {
   return el('details', { class: 'kutu kaynak', style: 'margin-top:14px' }, el('summary', {}, 'Oruç gerçekten işe yarıyor mu?'),
-    el('p', {}, 'Kilo verdiren kalori açığıdır. Aynı kaloriyi yiyenler karşılaştırıldığında oruç tek başına belirgin fark yaratmıyor. İşe yarıyorsa gece atıştırmasını kestiği ve daha az yemeyi kolaylaştırdığı için yarıyor.'),
+    el('p', {}, 'Asıl kilo verdiren kalori açığı, oruç buna küçük bir katkı yapıyor. 30 deneyin toplu sonucunda aynı kaloriyi yiyenlerde bile ortalama 1,5 kilo fark çıktı. Bunun bir kısmı kas olduğu için proteinini ihmal etme.'),
     el('p', {}, 'Su, sade çay ve sade kahve orucu bozmaz. Süt, şeker ve kalorili içecekler bozar.'),
     el('p', {}, 'Başın dönerse, titrersen ya da çok halsiz kalırsan orucu bırak ve bir şeyler ye. Süreyi tutturmak bundan önemli değil.'));
 }
