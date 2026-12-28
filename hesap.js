@@ -315,6 +315,68 @@ export function orucKademesi({ plan, ogunler, bugun }) {
   return null;
 }
 
+/* ---------- Seri, tam gün, ödüller ve hafta özeti ----------
+   Seri kaloriye değil kayda bağlı: kilo kaybını en iyi açıklayan kayıt ölçüsü en az iki öğün yazılan gün sayısı
+   (Turner-McGrievy 2019, J Acad Nutr Diet). Kalorinin tutması ayrıca "tam gün" olarak sayılır.
+   Hedefin çok altında kalmak tam gün değildir. 600 kaloriden çok yakılan günde üst sınır biraz genişler. */
+export const TAM_ALT = 0.92, TAM_UST = 1.05, EN_COK_KEMIK = 2, KEMIK_GUNU = 7;
+export const tamUst = (egzersizKcal = 0) => (egzersizKcal >= 600 ? 1.15 : TAM_UST);
+export function gunDurumu(ogunler, hedefKcal, egzersizKcal = 0) {
+  const kcal = ogunler.reduce((t, o) => t + o.kcal, 0), oran = kcal / hedefKcal;
+  // Hepsi aynı anda yazılan öğünler de sayılsın diye öğün türüne de bakılır
+  const say = Math.max(new Set(ogunler.map((o) => o.ogun)).size, ogunKumeleri(ogunler).length), tam = oran >= TAM_ALT && oran <= tamUst(egzersizKcal);
+  return { kcal, oran, say, tam, yazildi: say >= 2 || tam };
+}
+// gunler: { gun: gunDurumu }. Bugün bitmediği için eksik olması seriyi bozmaz.
+export function seriHesapla(gunler, bugun) {
+  const s = { seri: 0, enUzun: 0, kemik: 0, birikim: 0, tam: 0, kurtarilan: [], kirilan: null }, ilk = Object.keys(gunler).filter((g) => g <= bugun).sort()[0];
+  if (!ilk) return s;
+  for (let g = ilk; g <= bugun; g = gunKaydir(g, 1)) {
+    const x = gunler[g];
+    if (x?.tam) s.tam += 1;
+    if (x?.yazildi) {
+      s.seri += 1; s.enUzun = Math.max(s.enUzun, s.seri);
+      if (s.kemik < EN_COK_KEMIK && ++s.birikim >= KEMIK_GUNU) { s.kemik += 1; s.birikim = 0; }
+    } else if (g !== bugun) {
+      if (s.seri && s.kemik) { s.kemik -= 1; s.kurtarilan.push(g); } else { if (s.seri) s.kirilan = { gun: g, seri: s.seri }; s.seri = 0; s.birikim = 0; }
+    }
+  }
+  return s;
+}
+// tur 'seri': üst üste yazılan gün, 'tam': kalorinin tuttuğu toplam gün. Kazanılan takı geri alınmaz.
+export const ODULLER = [
+  { id: 'parti', ad: 'Parti şapkası', yer: 'kafa', tur: 'tam', esik: 1 },
+  { id: 'fular', ad: 'Fular', yer: 'boyun', tur: 'seri', esik: 3 },
+  { id: 'sef', ad: 'Şef şapkası', yer: 'kafa', tur: 'tam', esik: 5 },
+  { id: 'papyon', ad: 'Papyon', yer: 'boyun', tur: 'seri', esik: 7 },
+  { id: 'kovboy', ad: 'Kovboy şapkası', yer: 'kafa', tur: 'tam', esik: 12 },
+  { id: 'gozluk', ad: 'Güneş gözlüğü', yer: 'goz', tur: 'seri', esik: 14 },
+  { id: 'tac', ad: 'Taç', yer: 'kafa', tur: 'tam', esik: 25 },
+  { id: 'kaptan', ad: 'Kaptan şapkası', yer: 'kafa', tur: 'seri', esik: 30 },
+];
+const KILO_TASI = [1, 3, 5, 10, 15, 20, 30, 40, 50];
+/* Verilecek kiloya göre kilometre taşları. Su oynaması kutlanmasın diye 7 günlük ortalamaya bakılır
+   ve son 7 günde en az iki tartım aranır. */
+export function kiloTaslari(kilolar, hedefKilo) {
+  const e = kiloEgilimi(kilolar); if (!e.length) return [];
+  const bas = e[0].kg, toplam = bas - hedefKilo, son = e.at(-1), yakin = e.filter((x) => gunNo(x.gun) > gunNo(son.gun) - 7).length;
+  if (toplam < 0.5) return [];
+  const verilen = e.length >= 3 && yakin >= 2 ? bas - son.ortalama : 0;
+  return [...KILO_TASI.filter((k) => k < toplam - 0.25).map((k) => ({ id: `kg${k}`, kg: k, tamam: verilen >= k - 1e-9 })), { id: 'kghedef', kg: toplam, hedef: true, tamam: verilen >= toplam - 0.05 }];
+}
+export function yeniOduller({ seri, kilolar, hedefKilo, alinan }) {
+  return [...ODULLER.filter((o) => (o.tur === 'seri' ? seri.enUzun : seri.tam) >= o.esik).map((o) => o.id), ...kiloTaslari(kilolar, hedefKilo).filter((k) => k.tamam).map((k) => k.id)].filter((id) => !Object.hasOwn(alinan, id));
+}
+// hedef: gün -> o günün kalori hedefi. Ortalamaya yalnız bitmiş ve yazılmış günler girer; yarım gün ortalamayı düşürmesin.
+export function haftaOzeti({ bas, bugun, gunler, hedef, kilolar, kurtarilan = [] }) {
+  const bit = gunKaydir(bas, 6), l = Array.from({ length: 7 }, (_, i) => { const gun = gunKaydir(bas, i), x = gunler[gun]; return { gun, hedef: hedef(gun), kcal: x?.kcal ?? 0, tam: Boolean(x?.tam), yazildi: Boolean(x?.yazildi), kemik: kurtarilan.includes(gun), bitti: gun < bugun, gelecek: gun > bugun }; });
+  const b = l.filter((x) => x.bitti && x.yazildi), n = b.length, ort = n ? b.reduce((t, x) => t + x.kcal, 0) / n : 0, hedefOrt = n ? b.reduce((t, x) => t + x.hedef, 0) / n : hedef(bugun < bit ? bugun : bit);
+  const uzak = (x) => Math.abs(x.kcal / x.hedef - 1), enIyi = b.length ? b.reduce((a, x) => (uzak(x) < uzak(a) ? x : a)) : null;
+  const e = kiloEgilimi(kilolar), son = e.filter((x) => x.gun >= bas && x.gun <= bit).at(-1), once = e.filter((x) => x.gun < bas).at(-1);
+  const karar = n < 3 ? 'az' : ort / hedefOrt > TAM_UST ? 'fazla' : ort / hedefOrt < TAM_ALT ? 'eksik' : 'yolunda';
+  return { bas, bit, gunler: l, sayilan: n, ort, hedefOrt, karar, tamSay: l.filter((x) => x.tam).length, asan: b.filter((x) => x.kcal / x.hedef > TAM_UST && !x.tam).length, enIyi, kilo: son && once ? { once: once.ortalama, son: son.ortalama } : null };
+}
+
 export function yedekGecerli(y) {
   const nesne = (x) => x && typeof x === 'object' && !Array.isArray(x);
   const gun = /^\d{4}-\d{2}-\d{2}$/;
@@ -328,6 +390,10 @@ export function yedekGecerli(y) {
     && Array.isArray(y.ogunler) && y.ogunler.every((o) => nesne(o) && yazi(o.id, 60) && yazi(o.ad, 60) && gun.test(o.gun) && sayiMi(o.kcal) && sayiMi(o.zaman) && OGUN.includes(o.ogun) && [o.protein, o.karb, o.yag].every((x) => x == null || sayiMi(x)) && (o.saat == null || (typeof o.saat === 'string' && SAAT.test(o.saat))))
     && (y.plan == null || (nesne(y.plan) && [0, ...ORUC_SAATLERI].includes(y.plan.oruc) && typeof y.plan.bas === 'string' && SAAT.test(y.plan.bas) && [2, 3, 4, 5].includes(y.plan.ogun) && typeof y.plan.kuruldu === 'string' && gun.test(y.plan.kuruldu)))
     && (y.egzersiz === undefined || (Array.isArray(y.egzersiz) && y.egzersiz.every((e) => nesne(e) && yazi(e.id, 60) && gun.test(e.gun) && sayiMi(e.zaman) && typeof e.tur === 'string' && Object.hasOwn(EGZERSIZ, e.tur) && sayiMi(e.dk) && e.dk <= 1440 && sayiMi(e.kcal))))
+    && (y.ayar === undefined || (nesne(y.ayar) && Object.values(y.ayar).every((x) => typeof x === 'boolean')))
+    && (y.oduller === undefined || (nesne(y.oduller) && Object.entries(y.oduller).every(([k, g]) => (ODULLER.some((o) => o.id === k) || /^kg(\d{1,2}|hedef)$/.test(k)) && typeof g === 'string' && gun.test(g))))
+    && (y.taki === undefined || (nesne(y.taki) && Object.entries(y.taki).every(([yer, id]) => id === null || ODULLER.some((o) => o.id === id && o.yer === yer))))
+    && (y.ozetGoruldu == null || (typeof y.ozetGoruldu === 'string' && gun.test(y.ozetGoruldu)))
     && nesne(y.su) && Object.entries(y.su).every(([g, m]) => gun.test(g) && sayiMi(m))
     && nesne(y.kilo) && Object.entries(y.kilo).every(([g, k]) => gun.test(g) && sayiMi(k)),
   );

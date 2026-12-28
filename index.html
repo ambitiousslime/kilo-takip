@@ -14,7 +14,7 @@
 <link rel="icon" href="ikon-192.png">
 <link rel="apple-touch-icon" href="ikon-180.png">
 <link rel="preload" href="yazi/fredoka-tr-700.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="stil.css?v=6c9b961760">
+<link rel="stylesheet" href="stil.css?v=d6cc1f7e76">
 </head>
 <body>
 <main id="kok">
@@ -28,10 +28,10 @@
       <p id="soz" class="soz" aria-live="polite"></p>
       <div class="park">
         <div id="uzun" class="uzun" role="img">
-          <img class="u-arka" src="gorsel/normal-arka.webp" alt="" draggable="false"><i class="u-orta"></i><img class="u-on" src="gorsel/normal-on.webp" alt="" draggable="false">
+          <img class="u-arka" src="gorsel/normal-arka.webp" alt="" draggable="false"><i class="u-orta"></i><span class="u-bas"><img class="u-on" src="gorsel/normal-on.webp" alt="" draggable="false"></span>
         </div>
         <img class="kase" src="gorsel/i-kase.webp" alt="" draggable="false">
-        <img id="poz" class="poz" alt="" hidden draggable="false">
+        <div id="poz" class="poz" hidden><img alt="" draggable="false"></div>
       </div>
     </div>
     <div class="tabla">
@@ -42,19 +42,22 @@
         <button type="button" id="egz-serit" class="egz-serit" hidden></button>
         <button type="button" id="ekle" class="ana"><img src="gorsel/i-dolukase.webp" alt="" draggable="false">Öğün ekle</button>
       </div>
+      <button type="button" id="ozet-kart" class="kutu oruc-kart ozet-kart" hidden></button>
+      <button type="button" id="seri-kart" class="kutu seri-kart" hidden></button>
       <button type="button" id="oruc-kart" class="kutu oruc-kart" hidden></button>
       <div class="kutu su">
         <i id="su-dolgu" class="su-dolgu"></i>
-        <div class="su-ust"><h2>Su</h2><span id="su-yazi"></span><button type="button" id="su-geri" class="geri-al">Geri al</button></div>
+        <div class="su-ust"><h2>Su</h2><span id="su-yazi"></span><button type="button" id="su-geri" class="geri-al" data-ses="geri">Geri al</button></div>
         <div class="su-dugme">
-          <button type="button" data-su="200"><img src="gorsel/i-bardak.webp" alt="" draggable="false"><span><b>Bardak</b><small>200 ml</small></span></button>
-          <button type="button" data-su="500"><img src="gorsel/i-sise.webp" alt="" draggable="false"><span><b>Şişe</b><small>500 ml</small></span></button>
+          <button type="button" data-su="200" data-ses="su"><img src="gorsel/i-bardak.webp" alt="" draggable="false"><span><b>Bardak</b><small>200 ml</small></span></button>
+          <button type="button" data-su="500" data-ses="su"><img src="gorsel/i-sise.webp" alt="" draggable="false"><span><b>Şişe</b><small>500 ml</small></span></button>
         </div>
       </div>
       <h2 class="baslik">Öğünler</h2>
       <div id="ogunler" class="liste"></div>
     </div>
   </section>
+  <section id="g-seri" class="sayfa" hidden></section>
   <section id="g-oruc" class="sayfa" hidden></section>
   <section id="g-plan" hidden></section>
   <section id="g-egzersiz" class="sayfa" hidden></section>
@@ -63,6 +66,7 @@
   <section id="g-kurulum" hidden></section>
 </main>
 <nav id="menu" aria-label="Sayfalar" hidden>
+  <i class="isaret" aria-hidden="true"></i>
   <button type="button" data-git="bugun"><img src="gorsel/i-ev.webp" alt="" draggable="false">Bugün</button>
   <button type="button" data-git="oruc"><img src="gorsel/i-sure.webp" alt="" draggable="false">Oruç</button>
   <button type="button" data-git="egzersiz"><img src="gorsel/i-ayakkabi.webp" alt="" draggable="false">Egzersiz</button>
@@ -71,7 +75,8 @@
 </nav>
 <dialog id="ogun-d" aria-labelledby="ogun-baslik"></dialog>
 <dialog id="onay-d"></dialog>
+<dialog id="kutla-d"></dialog>
 <div id="bildirim" role="status"></div>
-<script type="module" src="app.js?v=6c9b961760"></script>
+<script type="module" src="app.js?v=d6cc1f7e76"></script>
 </body>
 </html>
