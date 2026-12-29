@@ -1,5 +1,5 @@
 // Köpeğin takıları. Her duruşta her takının yeri: [sol, üst, en, dönme], duruş görselinin pikseliyle.
-import { el, resim } from './arac.js?v=d6cc1f7e76';
+import { el, resim } from './arac.js?v=e78d71de7e';
 
 const YER = {
   'normal': { boy: [309, 419], parti: [92, -108, 100, 8], sef: [62, -118, 160, 8], kovboy: [22, -80, 230, 8], tac: [82, -72, 125, 9], kaptan: [62, -78, 175, 10], fular: [18, 172, 165, 6], papyon: [24, 170, 195, 6], gozluk: [117, 26, 100, 4] },

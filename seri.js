@@ -1,7 +1,7 @@
 // Seri kartı, seri sayfasının parçaları, haftalık özet ve kutlama penceresi
-import * as H from './hesap.js?v=d6cc1f7e76';
-import { el, svg, resim, tr } from './arac.js?v=d6cc1f7e76';
-import { kopekBasi } from './dolap.js?v=d6cc1f7e76';
+import * as H from './hesap.js?v=e78d71de7e';
+import { el, svg, resim, tr } from './arac.js?v=e78d71de7e';
+import { kopekBasi } from './dolap.js?v=e78d71de7e';
 
 const tarih = (gun, secenek) => new Date(`${gun}T00:00:00Z`).toLocaleDateString('tr-TR', { timeZone: 'UTC', ...secenek });
 const HAFTA = ['Pt', 'Sa', 'Ça', 'Pe', 'Cu', 'Ct', 'Pz'];

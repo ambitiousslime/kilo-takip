@@ -1,6 +1,6 @@
 // Açılış: her sayfada tek soru. Ayarlar'dan tek bir soruyu düzeltmek için de aynı sayfalar kullanılır.
-import * as H from './hesap.js?v=d6cc1f7e76';
-import { el, resim, tr } from './arac.js?v=d6cc1f7e76';
+import * as H from './hesap.js?v=e78d71de7e';
+import { el, resim, tr } from './arac.js?v=e78d71de7e';
 
 const HAREKET = {
   az: ['i-koltuk', 'Çoğunlukla oturarak', 'Ders, bilgisayar'],

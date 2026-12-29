@@ -1,5 +1,5 @@
-// Egzersiz sayfasının çubuk grafiği
-import { el, svg, tr } from './arac.js?v=d6cc1f7e76';
+// Egzersiz ve harcama sayfalarının çubuk grafiği
+import { el, svg, tr } from './arac.js?v=e78d71de7e';
 
 const tarih = (gun, secenek) => new Date(`${gun}T00:00:00Z`).toLocaleDateString('tr-TR', { timeZone: 'UTC', ...secenek });
 export function donemAdi(tur, { bas, bit }) {
@@ -9,10 +9,10 @@ export function donemAdi(tur, { bas, bit }) {
 }
 const adimSec = (enCok) => [5, 10, 20, 50, 100, 200, 250, 500, 1000, 2000, 2500, 5000, 10000, 20000].find((s) => enCok / s <= 4) ?? 50000;
 
-// veri: [{ bas, bit, dk, kcal }], olcu: 'kcal' | 'dk'
-export function cubukGrafik({ tur, veri, olcu, bugun }) {
-  const G = 350, Y = 200, sol = 40, sag = 4, ust = 22, alt = 26, birim = olcu === 'kcal' ? 'kalori' : 'dakika';
-  const enCok = Math.max(...veri.map((v) => v[olcu])), adim = adimSec(enCok || (olcu === 'kcal' ? 400 : 60)), tepe = Math.max(adim * 2, Math.ceil(enCok / adim) * adim);
+// veri: [{ bas, bit, adet, ... }], olcu: çubuğun boyunu veren alan, bosTepe: veri yokken eksenin boyu, yaz(v): dokununca çıkan yazı
+export function cubukGrafik({ tur, veri, olcu, bugun, birim, bosTepe, yaz, bos }) {
+  const G = 350, Y = 200, sol = 40, sag = 4, ust = 22, alt = 26;
+  const enCok = Math.max(...veri.map((v) => v[olcu])), adim = adimSec(enCok || bosTepe), tepe = Math.max(adim * 2, Math.ceil(enCok / adim) * adim);
   const dilim = (G - sol - sag) / veri.length, en = Math.min(24, Math.max(4, dilim * 0.62)), Yk = (d) => Y - alt - (d / tepe) * (Y - ust - alt), X = (i) => sol + dilim * (i + 0.5);
   const toplam = veri.reduce((t, v) => t + v[olcu], 0);
   const s = svg('svg', { viewBox: `0 0 ${G} ${Y}`, role: 'img', 'aria-label': `Çubuk grafik, toplam ${tr(toplam)} ${birim}. Ayrıntılar aşağıdaki listede.` });
@@ -29,10 +29,10 @@ export function cubukGrafik({ tur, veri, olcu, bugun }) {
   const goster = (ev) => {
     const r = s.getBoundingClientRect(); let i = Math.min(veri.length - 1, Math.max(0, Math.floor((((ev.clientX - r.left) / r.width) * G - sol) / dilim)));
     // İnce çubuklarda hemen yandaki güne dokunuş da sayılsın
-    if (!veri[i].dk && veri.length > 7) i = [i - 1, i + 1].find((k) => veri[k]?.dk) ?? i;
+    if (!veri[i].adet && veri.length > 7) i = [i - 1, i + 1].find((k) => veri[k]?.adet) ?? i;
     const v = veri[i];
-    s.querySelectorAll('.cubuk-e').forEach((c) => c.classList.toggle('soluk', Boolean(v.dk) && Number(c.dataset.i) !== i));
-    ipucu.textContent = `${tur === '6ay' ? tarih(v.bas, { month: 'long' }) : tarih(v.bas, { day: 'numeric', month: 'short' })}: ${v.dk ? `${tr(v.dk)} dakika, ${tr(v.kcal)} kalori` : 'egzersiz yok'}`; ipucu.hidden = false;
+    s.querySelectorAll('.cubuk-e').forEach((c) => c.classList.toggle('soluk', Boolean(v.adet) && Number(c.dataset.i) !== i));
+    ipucu.textContent = `${tur === '6ay' ? tarih(v.bas, { month: 'long' }) : tarih(v.bas, { day: 'numeric', month: 'short' })}: ${v.adet ? yaz(v) : bos}`; ipucu.hidden = false;
     ipucu.style.left = `${Math.max(0, Math.min(r.width - ipucu.offsetWidth, (X(i) / G) * r.width - ipucu.offsetWidth / 2))}px`;
   };
   const gizle = () => { ipucu.hidden = true; s.querySelectorAll('.soluk').forEach((c) => c.classList.remove('soluk')); };

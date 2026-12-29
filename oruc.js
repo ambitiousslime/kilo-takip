@@ -1,6 +1,6 @@
 // Aralıklı oruç: plan soruları, sayaç halkası ve haftalık öğün saatleri grafiği
-import * as H from './hesap.js?v=d6cc1f7e76';
-import { el, svg, resim, tr } from './arac.js?v=d6cc1f7e76';
+import * as H from './hesap.js?v=e78d71de7e';
+import { el, svg, resim, tr } from './arac.js?v=e78d71de7e';
 
 export const sureYaz = (dk) => { const s = Math.floor(dk / 60), d = Math.round(dk % 60); return [s && `${s} sa`, (d || !s) && `${d} dk`].filter(Boolean).join(' '); };
 export const sureUzun = (dk) => { const s = Math.floor(dk / 60), d = Math.round(dk % 60); return [s && `${s} saat`, (d || !s) && `${d} dakika`].filter(Boolean).join(' '); };
